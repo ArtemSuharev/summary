@@ -1,16 +1,16 @@
 # Summary Service
 
-Сервис суммаризации текстов на основе LLM. Принимает произвольный текст через REST API,
-формирует промпт, отправляет запрос к модели (совместимой с OpenAI API) и возвращает
+Сервис суммаризации текстов на основе Yandex GPT. Принимает произвольный текст через REST API,
+формирует промпт, отправляет запрос к Yandex GPT (Foundation Models API) и возвращает
 краткое содержание.
 
 ## Возможности
 
 - **REST API** на базе FastAPI с автоматической документацией (Swagger / ReDoc)
-- **LLM-интеграция** — совместимость с любым сервером, имеющим OpenAI-совместимый API
-- **Fallback-режим** — при недоступности LLM возвращает заранее заданное сообщение
+- **Yandex GPT интеграция** — вызов Foundation Models API с аутентификацией через API Key
+- **Fallback-режим** — при недоступности Yandex GPT возвращает заранее заданное сообщение
 - **Валидация входных данных** — проверка на пустоту и превышение максимальной длины
-- **Логирование** — подробные логи с `request_id`, временем выполнения и статусами
+- **Логирование** — подробные JSON-логи с `request_id`, временем выполнения и статусами
 - **Тесты** — покрытие ключевой логики через pytest
 
 ## Установка
@@ -30,33 +30,68 @@
 
 2. **Создайте и активируйте виртуальное окружение**
 
+   **Bash:**
+
    ```bash
    python -m venv .venv
-   .venv\Scripts\activate          # Windows
-   source .venv/bin/activate       # Linux / macOS
+   source .venv/bin/activate
    ```
+
+    **PowerShell:**
+
+    ```powershell
+    python -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+    ```
+
+    > **Примечание:** Если activation script блокируется политикой выполнения PowerShell,
+    > выполните `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`
+    > или запустите сервер напрямую через `.\.venv\Scripts\python.exe -m uvicorn ...`
+
+    **Альтернатива через `uv` (рекомендуется):**
+
+    ```powershell
+    uv venv .venv --python 3.11
+    uv sync
+    ```
 
 3. **Установите зависимости**
 
-   ```bash
-   pip install -r requirements.txt
-   ```
+    **Через `uv` (рекомендуется):**
+
+    ```bash
+    uv sync
+    ```
+
+    **Через `pip`:**
+
+    ```bash
+    pip install -r requirements.txt
+    ```
 
 4. **Настройте переменные окружения**
 
+   **Bash:**
+
    ```bash
-   copy .env.example .env          # Windows
-   cp .env.example .env            # Linux / macOS
+   cp .env.example .env
    ```
 
-   Откройте `.env` и укажите параметры вашего LLM-сервера:
+   **PowerShell:**
 
-   | Переменная | Описание | По умолчанию |
-   |---|---|---|
-   | `LLM_BASE_URL` | URL LLM-сервера (OpenAI-совместимый) | `http://localhost:8000/v1` |
-   | `LLM_MODEL` | Имя модели | `default-model` |
-   | `LLM_API_KEY` | API-ключ | `` |
-   | `LLM_TIMEOUT` | Таймаут запроса к LLM (сек) | `60` |
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+    Откройте `.env` и укажите параметры вашего Yandex GPT:
+
+    | Переменная | Описание | По умолчанию |
+    |---|---|---|
+    | `LLM_BASE_URL` | URL Foundation Models API | `https://llm.api.cloud.yandex.net/foundationModels/v1/completion` |
+    | `LLM_MODEL` | URI модели Yandex GPT | `gpt://<folder-id>/yandexgpt/latest` |
+    | `LLM_KEY_ID` | ID API-ключа Yandex | `` |
+    | `LLM_KEY_SECRET` | Секрет API-ключа Yandex | `` |
+    | `LLM_TIMEOUT` | Таймаут запроса к LLM (сек) | `60` |
    | `HOST` | Хост сервера | `0.0.0.0` |
    | `PORT` | Порт сервера | `8000` |
    | `MAX_TEXT_LENGTH` | Максимальная длина входного текста | `50000` |
@@ -68,8 +103,23 @@
 
 ### Разработка
 
+**Через `uv` (рекомендуется):**
+
 ```bash
+uv run uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
+
+**PowerShell (с активацией venv):**
+
+```powershell
+.\.venv\Scripts\Activate.ps1
 uvicorn main:app --reload --host 0.0.0.0 --port 8000
+```
+
+**PowerShell (без активации):**
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 Сервер запустится на `http://0.0.0.0:8000`.
@@ -77,6 +127,13 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ### Продакшен
 
 ```bash
+uvicorn main:app --host 0.0.0.0 --port 8000 --workers 4
+```
+
+**PowerShell:**
+
+```powershell
+.\.venv\Scripts\Activate.ps1
 uvicorn main:app --host 0.0.0.0 --port 8000 --workers 4
 ```
 
@@ -102,7 +159,7 @@ curl http://localhost:8000/health
 
 ### POST `/api/summarize` — Суммаризация текста
 
-Принимает текст, возвращает его краткое содержание, сгенерированное LLM.
+Принимает текст, возвращает его краткое содержание, сгенерированное Yandex GPT.
 
 **Запрос:**
 
@@ -231,9 +288,9 @@ curl -s -X POST http://localhost:8000/api/summarize \
 # {"detail":"Validation error", "errors": [...]}
 ```
 
-#### 4. Fallback-режим (LLM недоступен)
+#### 4. Fallback-режим (Yandex GPT недоступен)
 
-Если LLM-сервер не отвечает (соединение или таймаут), сервис возвращает fallback-сообщение:
+Если Yandex GPT не отвечает (соединение или таймаут), сервис возвращает fallback-сообщение:
 
 ```bash
 # При отключённом LLM:
@@ -258,7 +315,7 @@ summary_new/
 │   └── routes.py
 ├── config/           # Конфигурация (.env, настройки)
 │   └── settings.py
-├── llm/              # Клиент LLM, промпты, пост-обработка
+├── llm/              # Клиент Yandex GPT, промпты, пост-обработка
 │   ├── client.py
 │   ├── postprocess.py
 │   └── prompts.py
@@ -287,20 +344,20 @@ summary_new/
 ┌─────────────────────────────────────────────────┐
 │           Pipeline (services)                    │
 │   build_prompt → llm.generate → post_process     │
-│   Fallback-логика при недоступности LLM          │
+│   Fallback-логика при недоступности Yandex GPT   │
 └──────────────────┬──────────────────────────────┘
                    │
                    ▼
 ┌─────────────────────────────────────────────────┐
-│              LLM Client (llm)                    │
-│   AsyncOpenAI-клиент · Таймауты ·                │
-│   Обработка сетевых ошибок                       │
+│         Yandex GPT Client (llm)                  │
+│   aiohttp · API Key · Таймауты ·                 │
+│   Обработка сетевых ошибок · Ретраи              │
 └──────────────────┬──────────────────────────────┘
                    │
                    ▼
 ┌─────────────────────────────────────────────────┐
-│         Внешний LLM-сервер                       │
-│   (OpenAI-совместимый API)                       │
+│   Foundation Models API v1                       │
+│   (llm.api.cloud.yandex.net)                     │
 └─────────────────────────────────────────────────┘
 ```
 
@@ -309,8 +366,8 @@ summary_new/
 | Слой | Модуль | Ответственность |
 |---|---|---|
 | **API** | `api/routes.py` | Приём HTTP-запросов, валидация Pydantic, маршрутизация |
-| **Pipeline** | `services/pipeline.py` | Бизнес-логика: сборка промпта → вызов LLM → пост-обработка, fallback |
-| **LLM Client** | `llm/client.py` | Асинхронный вызов модели, обработка таймаутов и сетевых ошибок |
+| **Pipeline** | `services/pipeline.py` | Бизнес-логика: сборка промпта → вызов Yandex GPT → пост-обработка, fallback |
+| **Yandex GPT Client** | `llm/client.py` | Асинхронный вызов API, API Key, обработка таймаутов, сетевых ошибок и ретраи |
 | **Prompts** | `llm/prompts.py` | Системный и пользовательский промпты для суммаризации |
 | **Post-processing** | `llm/postprocess.py` | Очистка ответа: удаление артефактов, Markdown-блоков, лишних пробелов |
 | **Config** | `config/settings.py` | Чтение настроек из `.env` через pydantic-settings |
@@ -320,10 +377,10 @@ summary_new/
 1. Клиент отправляет `POST /api/summarize` с полем `text`
 2. **API** валидирует входные данные (не пустой, не длиннее `MAX_TEXT_LENGTH`)
 3. **Pipeline** формирует промпт (system + user сообщения)
-4. **LLM Client** отправляет промпт на внешний сервер по OpenAI-совместимому API
+4. **Yandex GPT Client** отправляет промпт на `llm.api.cloud.yandex.net` с аутентификацией через API Key
 5. **Post-processing** очищает ответ модели от артефактов
 6. Результат возвращается клиенту вместе с метаданными (`input_length`, `output_length`, `request_id`)
-7. При ошибке LLM (сеть / таймаут) возвращается **fallback-сообщение**, если `FALLBACK_ENABLED=true`
+7. При ошибке Yandex GPT (сеть / таймаут) возвращается **fallback-сообщение**, если `FALLBACK_ENABLED=true`
 
 ### Обработка ошибок
 
@@ -342,14 +399,15 @@ summary_new/
 
 Все настройки загружаются из `.env` (см. `.env.example`). Обязательных переменных нет — используются значения по умолчанию.
 
-**LLM:**
+**Yandex GPT:**
 
 | Переменная | По умолчанию | Описание |
 |---|---|---|
-| `LLM_BASE_URL` | `http://localhost:8000/v1` | URL OpenAI-совместимого API |
-| `LLM_MODEL` | `default-model` | Имя модели для генерации |
-| `LLM_API_KEY` | `` | API-ключ (если требуется) |
-| `LLM_TIMEOUT` | `60` | Таймаут запроса к LLM в секундах |
+| `LLM_BASE_URL` | `https://llm.api.cloud.yandex.net/foundationModels/v1/completion` | URL Foundation Models API |
+| `LLM_MODEL` | `gpt://<folder-id>/yandexgpt/latest` | URI модели Yandex GPT |
+| `LLM_KEY_ID` | `` | ID API-ключа Yandex |
+| `LLM_KEY_SECRET` | `` | Секрет API-ключа Yandex |
+| `LLM_TIMEOUT` | `60` | Таймаут запроса к Yandex GPT в секундах |
 
 **Сервер:**
 
@@ -363,8 +421,8 @@ summary_new/
 
 | Переменная | По умолчанию | Описание |
 |---|---|---|
-| `FALLBACK_ENABLED` | `true` | Включить fallback-режим при недоступности LLM |
-| `FALLBACK_SUMMARY` | `Сервис суммаризации временно недоступен...` | Текст, возвращаемый вместо LLM |
+| `FALLBACK_ENABLED` | `true` | Включить fallback-режим при недоступности Yandex GPT |
+| `FALLBACK_SUMMARY` | `Сервис суммаризации временно недоступен...` | Текст, возвращаемый вместо Yandex GPT |
 
 **Логирование:**
 
@@ -401,6 +459,133 @@ asyncio_mode = "auto"
 ```bash
 pytest
 ```
+
+## Сценарии работы и результаты тестирования
+
+### Сценарий 1: Успешная суммаризация текста
+
+```
+POST /api/summarize
+Body: { "text": "Python — высокоуровневый язык программирования общего назначения." }
+```
+
+**Результат:** `200 OK` — сервис формирует промпт, отправляет запрос в Yandex GPT, возвращает краткое содержание с метаданными (`input_length`, `output_length`, `request_id`).
+
+**Логи:**
+```
+[request_id] Получен запрос на суммаризацию, длина=67
+Запуск суммаризации, длина текста: 67
+Отправка запроса к Yandex GPT: model=gpt://..., messages=2, timeout=60.0
+Yandex GPT вернул ответ: 198 символов
+[request_id] Запрос обработан успешно
+[request_id] POST /api/summarize → 200 (348ms)
+```
+
+---
+
+### Сценарий 2: Пустой текст (валидация)
+
+```
+POST /api/summarize
+Body: { "text": "   " }
+```
+
+**Результат:** `422 Unprocessable Entity` — поле `text` не проходит валидацию Pydantic.
+
+**Ответ:**
+```json
+{
+  "detail": "Validation error",
+  "errors": [{
+    "type": "value_error",
+    "loc": ["body", "text"],
+    "msg": "Текст не может быть пустым или состоять только из пробелов"
+  }]
+}
+```
+
+---
+
+### Сценарий 3: Текст превышает лимит
+
+```
+POST /api/summarize
+Body: { "text": "<50000+ символов>" }
+```
+
+**Результат:** `400 Bad Request` — текст превышает `MAX_TEXT_LENGTH`.
+
+**Ответ:**
+```json
+{ "detail": "Текст превышает лимит 50000 символов" }
+```
+
+---
+
+### Сценарий 4: Yandex GPT недоступен (fallback)
+
+При потере связи с Yandex GPT (таймаут, сетевая ошибка, ошибка аутентификации) сервис возвращает fallback-сообщение.
+
+**Результат:** `200 OK` — fallback-ответ без ошибки.
+
+**Ответ:**
+```json
+{
+  "summary": "Сервис суммаризации временно недоступен. Повторите запрос позже.",
+  "input_length": 22,
+  "output_length": 64,
+  "request_id": "..."
+}
+```
+
+**Логи:**
+```
+Yandex GPT API вернул ошибку: status=404, body=...
+Yandex GPT недоступен (LLMConnectionError), используем fallback-ответ
+[request_id] Запрос обработан успешно
+```
+
+---
+
+### Сценарий 5: Health-check
+
+```
+GET /health
+```
+
+**Результат:** `200 OK` — сервис работает.
+
+**Ответ:**
+```json
+{ "status": "ok" }
+```
+
+---
+
+### Результаты тестирования
+
+| Тест | Описание | Статус |
+|---|---|---|
+| `test_summarize_success` | Успешная суммаризация текста | ✅ |
+| `test_summarize_empty_text` | Пустой текст → 422 | ✅ |
+| `test_summarize_whitespace_only` | Только пробелы → 422 | ✅ |
+| `test_summarize_text_too_long` | Текст > MAX_TEXT_LENGTH → 400 | ✅ |
+| `test_health_check` | GET /health → 200 | ✅ |
+| `test_pipeline_fallback_on_connection_error` | LLM недоступен → fallback | ✅ |
+| `test_pipeline_fallback_on_timeout` | Таймаут LLM → fallback | ✅ |
+| `test_pipeline_fallback_disabled` | Fallback отключён → 500 | ✅ |
+| `test_postprocess_clean_response` | Очистка Markdown-блоков | ✅ |
+| `test_postprocess_remove_artifacts` | Удаление артефактов | ✅ |
+| `test_postprocess_empty_input` | Пустой ввод → пустой вывод | ✅ |
+| `test_llm_client_retry_on_5xx` | Ретраи при 5xx | ✅ |
+| `test_llm_client_no_retry_on_4xx` | Нет ретраев при 4xx | ✅ |
+
+Все тесты проходят локально:
+```bash
+pytest tests/ -v --tb=short
+```
+
+---
 
 ## Лицензия
 

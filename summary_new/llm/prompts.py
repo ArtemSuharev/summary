@@ -1,4 +1,6 @@
-"""Формирование промптов для LLM."""
+"""Формирование промптов для Yandex GPT."""
+
+from __future__ import annotations
 
 SUMMARIZATION_SYSTEM_PROMPT = (
     "Ты — помощник для суммаризации текста. "
@@ -15,8 +17,12 @@ SUMMARIZATION_USER_PROMPT = (
 
 
 def build_summarization_prompt(text: str) -> list[dict[str, str]]:
-    """Собирает системный и пользовательский промпты для суммаризации."""
+    """Собирает системный и пользовательский промпты для Yandex GPT.
+
+    Формат сообщений соответствует YandexGPT API v2:
+    [{"role": "system", "text": "..."}, {"role": "user", "text": "..."}]
+    """
     return [
-        {"role": "system", "content": SUMMARIZATION_SYSTEM_PROMPT},
-        {"role": "user", "content": SUMMARIZATION_USER_PROMPT.format(text=text)},
+        {"role": "system", "text": SUMMARIZATION_SYSTEM_PROMPT},
+        {"role": "user", "text": SUMMARIZATION_USER_PROMPT.format(text=text)},
     ]

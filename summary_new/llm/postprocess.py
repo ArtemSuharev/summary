@@ -11,14 +11,15 @@ import re
 logger = logging.getLogger(__name__)
 
 # Паттерны для очистки типичных артефактов LLM
-_CLEANUP_PATTERNS: list[tuple[str, str]] = [
+_CLEANUP_PATTERNS: list[tuple[str, str, bool]] = [
     # Убираем маркеры начала/конца, если модель их добавила
-    (r"^<\|begin_of_text\|>\s*", ""),
-    (r"\s*<\|end_of_text\|>$", ""),
+    (r"^<\|begin_of_text\|>\s*", "", False),
+    (r"\s*<\|end_of_text\|>$", "", False),
     # Убираем ведущие/конца "---" или "==="
     (r"^[=-]{3,}\s*$", "", True),
-    # Убираем "Summary:" / "Резюме:" / "Краткое содержание:"
+    # Убираем "Summary:" / "Резюме:" / "Краткое содержание:" (case-insensitive)
     (r"^(summary|резюме|краткое содержание|summary:)\s*", "", True),
+    (r"^(Summary|Резюме|Краткое содержание):?\s*", "", True),
 ]
 
 

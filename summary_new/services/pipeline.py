@@ -7,11 +7,10 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
 
 from config.settings import settings
 from exceptions import LLMConnectionError, LLMTimeoutError, ProcessingError
-from llm.client import LLMClient
+from llm.client import YandexGPTClient
 from llm.postprocess import post_process
 from llm.prompts import build_summarization_prompt
 
@@ -19,20 +18,20 @@ logger = logging.getLogger(__name__)
 
 
 class SummarizationPipeline:
-    """Конвейер суммаризации: текст → промпт → LLM → пост-обработка → результат.
+    """Конвейер суммаризации: текст → промпт → Yandex GPT → пост-обработка → результат.
 
-    При недоступности LLM (соединение/таймаут) возвращает fallback-ответ,
+    При недоступности Yandex GPT (соединение/таймаут) возвращает fallback-ответ,
     если fallback_enabled=True.
     """
 
-    def __init__(self, llm_client: LLMClient | None = None):
-        self._llm = llm_client or LLMClient()
+    def __init__(self, llm_client: YandexGPTClient | None = None):
+        self._llm = llm_client or YandexGPTClient()
 
     async def run(self, text: str, **llm_kwargs) -> str:
         """Выполняет полный цикл суммаризации.
 
         1. Формирует промпт из входного текста.
-        2. Отправляет промпт в LLM.
+        2. Отправляет промпт в Yandex GPT (с ретраями при transient-ошибках).
         3. Применяет пост-обработку к ответу модели.
         4. При ошибке LLM (сеть/таймаут) возвращает fallback-ответ.
 
@@ -50,7 +49,7 @@ class SummarizationPipeline:
             raw_response = await self._llm.generate(prompt, **llm_kwargs)
         except (LLMConnectionError, LLMTimeoutError) as exc:
             logger.warning(
-                "LLM недоступен (%s), используем fallback-ответ",
+                "Yandex GPT недоступен (%s), используем fallback-ответ",
                 type(exc).__name__,
             )
             if settings.fallback_enabled:
@@ -58,7 +57,7 @@ class SummarizationPipeline:
             raise
 
         except Exception:
-            logger.error("Непредвиденная ошибка LLM, fallback отключён")
+            logger.error("Непредвиденная ошибка Yandex GPT, fallback отключён")
             raise
 
         # Шаг 3: пост-обработка

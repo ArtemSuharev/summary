@@ -47,7 +47,7 @@ jobs:
 
       - name: Verify dependencies install cleanly
         run: |
-          python -c "import fastapi; import uvicorn; import pydantic; import openai; print('All imports OK')"
+          python -c "import fastapi; import uvicorn; import pydantic; import aiohttp; print('All imports OK')"
 
       - name: Run tests
         run: |

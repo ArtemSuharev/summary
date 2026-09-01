@@ -1,15 +1,17 @@
 """Конфигурация приложения — чтение переменных из .env."""
 
+
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
     """Настройки приложения, загружаемые из окружения / .env."""
 
-    # --- LLM ---
-    llm_base_url: str = "http://localhost:8000/v1"
-    llm_model: str = "default-model"
-    llm_api_key: str = ""
+    # --- Yandex GPT ---
+    llm_base_url: str = "https://llm.api.cloud.yandex.net/foundationModels/v1/completion"
+    llm_model: str = "gpt://b1gvu3hqneggfc5lbq1s/yandexgpt/latest"
+    llm_key_id: str = ""
+    llm_key_secret: str = ""
     llm_timeout: float = 60.0
 
     # --- API ---
@@ -26,6 +28,10 @@ class Settings(BaseSettings):
         "Сервис суммаризации временно недоступен. "
         "Повторите запрос позже или обратитесь к администратору."
     )
+
+    # --- Yandex Service Account ---
+    yandex_sa_id: str = "aje0c1kevi9a8qjrmb06"
+    yandex_folder_id: str = "b1gvu3hqneggfc5lbq1s"
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 

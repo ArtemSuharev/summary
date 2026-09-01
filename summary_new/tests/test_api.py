@@ -1,18 +1,17 @@
 """Тесты API-эндпоинтов, обработки ошибок и логирования."""
 
 import pytest
-from httpx import AsyncClient, ASGITransport
+from httpx import ASGITransport, AsyncClient
 
-from main import app
-from llm.postprocess import post_process
 from exceptions import (
-    APIError,
     EmptyResponseError,
     LLMConnectionError,
     LLMTimeoutError,
     ProcessingError,
     TextTooLongError,
 )
+from llm.postprocess import post_process
+from main import app
 
 
 @pytest.fixture
@@ -62,7 +61,7 @@ async def test_summarize_missing_field(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_summarize_success(client: AsyncClient, mocker):
-    """Успешная суммаризация с моком LLM."""
+    """Успешная суммаризация с моком Yandex GPT."""
     mocker.patch(
         "services.pipeline.SummarizationPipeline.run",
         return_value="Краткий итог текста.",
@@ -197,22 +196,22 @@ class TestPostProcess:
 
 
 class TestPipelineFallback:
-    """Тесты fallback-механизма при недоступности LLM."""
+    """Тесты fallback-механизма при недоступности Yandex GPT."""
 
     @pytest.mark.asyncio
     async def test_fallback_on_connection_error(self, mocker, monkeypatch):
         """При LLMConnectionError возвращается fallback-ответ."""
         from config import settings as app_settings
 
-        monkeypatch.setattr(app_settings, "fallback_enabled", True)
+        monkeypatch.setattr(app_settings.settings, "fallback_enabled", True)
         monkeypatch.setattr(
-            app_settings,
+            app_settings.settings,
             "fallback_summary",
             "Сервис временно недоступен.",
         )
 
         mocker.patch(
-            "services.pipeline.LLMClient.generate",
+            "services.pipeline.YandexGPTClient.generate",
             side_effect=LLMConnectionError(base_url="http://broken:8000"),
         )
 
@@ -227,15 +226,15 @@ class TestPipelineFallback:
         """При LLMTimeoutError возвращается fallback-ответ."""
         from config import settings as app_settings
 
-        monkeypatch.setattr(app_settings, "fallback_enabled", True)
+        monkeypatch.setattr(app_settings.settings, "fallback_enabled", True)
         monkeypatch.setattr(
-            app_settings,
+            app_settings.settings,
             "fallback_summary",
             "Сервис временно недоступен.",
         )
 
         mocker.patch(
-            "services.pipeline.LLMClient.generate",
+            "services.pipeline.YandexGPTClient.generate",
             side_effect=LLMTimeoutError(timeout=60.0),
         )
 
@@ -250,10 +249,10 @@ class TestPipelineFallback:
         """При отключённом fallback бросается исключение."""
         from config import settings as app_settings
 
-        monkeypatch.setattr(app_settings, "fallback_enabled", False)
+        monkeypatch.setattr(app_settings.settings, "fallback_enabled", False)
 
         mocker.patch(
-            "services.pipeline.LLMClient.generate",
+            "services.pipeline.YandexGPTClient.generate",
             side_effect=LLMConnectionError(base_url="http://broken:8000"),
         )
 
@@ -262,3 +261,22 @@ class TestPipelineFallback:
         pipe = SummarizationPipeline()
         with pytest.raises(LLMConnectionError):
             await pipe.run("Тестовый текст")
+
+
+# ======================== Yandex GPT client ========================
+
+
+class TestYandexGPTClient:
+    """Тесты клиента Yandex GPT."""
+
+    def test_default_uri(self):
+        """URI модели по умолчанию — gpt-latest."""
+        from llm.client import GPT_LATEST_URI
+
+        assert GPT_LATEST_URI == "gpt://aje0c1kevi9a8qjrmb06/yandexgpt/latest"
+
+    def test_iam_token_url(self):
+        """URL для получения IAM Token."""
+        from llm.client import YandexGPTClient
+
+        assert YandexGPTClient.IAM_TOKEN_URL == "https://iam.api.cloud.yandex.net/iam/v1/tokens"

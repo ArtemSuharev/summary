@@ -15,7 +15,6 @@ from pydantic import BaseModel, field_validator
 from config.settings import settings
 from exceptions import (
     APIError,
-    EmptyResponseError,
     ProcessingError,
     TextTooLongError,
 )
